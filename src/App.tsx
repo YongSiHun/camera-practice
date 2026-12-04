@@ -30,7 +30,7 @@ const old: Record<string, string> = {
 };
 function route() {
   const hash = location.hash.slice(1);
-  return old[hash] ? "learn/" + old[hash] : hash.replace(/^\//, "") || "home";
+  return old[hash] ? "learn/" + old[hash] : hash.replace(/^\//, "") || "camera";
 }
 function LessonCards({ items }: { items: typeof lessons }) {
   const d = useData((s) => s.data);
@@ -505,7 +505,7 @@ function App() {
           </small>
         </a>
       </aside>
-      <main id="main" tabIndex={-1}>
+      <main className={page === "camera" ? "camera-main" : undefined} id="main" tabIndex={-1}>
         {error && <p role="alert">{error}</p>}
         <Suspense fallback={<p>화면을 불러오는 중입니다…</p>}>
           {page === "home" ? (

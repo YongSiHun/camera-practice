@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+﻿import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { render, scenes } from "./render.mjs";
 import {
   analysis,
@@ -18,7 +18,7 @@ import {
   type Camera,
 } from "./domain";
 import { missions } from "./missions";
-import { Hist, Panel, Range, Select, fullscreen, saveFile } from "./ui";
+import { Hist, Panel, Range, Select, saveFile } from "./ui";
 import { useData } from "./store";
 import { putShot, type Shot } from "./shots";
 type Scene = (typeof scenes)[number];
@@ -97,8 +97,10 @@ export default function CameraPage({ params }: { params: string }) {
     [name, N] = useState(""),
     [hist, J] = useState<number[][]>([]),
     [clip, C] = useState([0, 0]);
+  const [sheet, show] = useState<"settings" | "review" | null>(null);
+  const [point, aim] = useState([0.5, 0.5]);
   const screen = useRef<HTMLCanvasElement>(null),
-    stage = useRef<HTMLDivElement>(null),
+    
     clock = useRef(0),
     { data, update } = useData();
   const scene = scenes.find((s) => s.id === raw.scene) ?? scenes[0];
@@ -237,25 +239,23 @@ export default function CameraPage({ params }: { params: string }) {
   );
   return (
     <>
-      <small>VIRTUAL CAMERA</small>
-      <h1>{mission ? mission.title : "가상 카메라 스튜디오"}</h1>
-      <p>
-        {mission?.goal ??
-          "장면을 고르고 설정을 바꾼 뒤 셔터를 눌러 결과를 비교하세요."}
-      </p>
-      <div className="workspace">
-        <div>
-          <div className="viewcard" ref={stage}>
-            <div className="viewhead">
-              <b>라이브 뷰</b>
-              <span>{scene.title}</span>
-            </div>
+      <div className="camera-body">
+        <div className="camera-bar"><a href="#/home">‹ 학습실</a>
+          <select aria-label="장면 선택" value={scene.id} onChange={e => {
+            const next = scenes.find(s => s.id === e.target.value)!;
+            R({ ...raw, ...sceneSettings(next) }); L(null);
+          }}>{scenes.map(s => <option key={s.id} value={s.id}>{s.title}</option>)}</select>
+          <button onClick={() => show("settings")}>설정</button>
+        </div>
+        {mission && <small>{mission.title} · {mission.goal}</small>}
+        <div className="finder-wrap" style={{ "--ratio": ratio[0] / ratio[1] } as React.CSSProperties}>
             <div
               className="finder"
               onClick={(e) => {
                 if (afLock) return;
                 const box = e.currentTarget.getBoundingClientRect(),
                   x = (e.clientX - box.left) / box.width;
+                aim([x, (e.clientY - box.top) / box.height]);
                 set(
                   "focus",
                   Math.abs(x - c.position) < 0.18
@@ -274,7 +274,7 @@ export default function CameraPage({ params }: { params: string }) {
               {enabled.includes(flags[1]) && (
                 <i
                   className="focusbox"
-                  style={{ left: c.position * 100 + "%" }}
+                  style={{ left: point[0] * 100 + "%", top: point[1] * 100 + "%" }}
                 />
               )}
               {enabled.includes(flags[2]) && (
@@ -296,18 +296,16 @@ export default function CameraPage({ params }: { params: string }) {
                 </div>
               )}
             </div>
-            <div className="row viewfoot">
-              <button className="primary" onClick={capture}>
-                ●　촬영
-              </button>
-              <button onClick={() => P(!paused)}>
-                {paused ? "재생" : "일시 정지"}
-              </button>
-              <button onClick={() => fullscreen(stage.current)}>
-                전체 화면
-              </button>
-            </div>
-          </div>
+        </div>
+        <div className="camera-dock">
+          <button disabled={!shot} aria-label="최근 촬영 결과" onClick={() => show("review")}>{shot ? <img src={shot.png} alt="최근 사진" /> : "최근 사진"}</button>
+          <button className="release" aria-label="촬영" title="촬영 (Space)" onClick={capture} />
+          <button onClick={() => P(!paused)}>{paused ? "재생" : "일시 정지"}</button>
+        </div>
+        <small role="status">{msg || "화면을 눌러 초점을 맞추고 셔터를 누르세요."}</small>
+        {sheet && <div className="camera-sheet" role="region" aria-label={sheet === "settings" ? "카메라 설정" : "최근 사진"}>
+          <button autoFocus className="sheet-close" onClick={() => show(null)}>닫기 ×</button>
+          {sheet === "review" && <>
           <section className="card">
             <h2>노출 분석</h2>
             <Hist bins={hist} />
@@ -373,8 +371,8 @@ export default function CameraPage({ params }: { params: string }) {
               </div>
             </section>
           )}
-        </div>
-        <div className="controls">
+        </>}
+        {sheet === "settings" && <div className="controls">
           <Panel title="촬영 설정" open>
             <Select
               label="촬영 장면"
@@ -622,9 +620,10 @@ export default function CameraPage({ params }: { params: string }) {
             광량·화각·심도는 계산값이며 장면, 흐림, 색과 노이즈는 교육용
             근사입니다.
           </p>
-        </div>
+        </div>}
+        </div>}
       </div>
-      <p role="status">{msg}</p>
     </>
   );
 }
+
