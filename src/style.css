@@ -978,3 +978,14 @@ main.camera-main {position:fixed;inset:0;z-index:100;margin:0;max-width:none;pad
 .camera-dock .release:active {background:#9aa599;transform:scale(.95)}
 .camera-sheet {position:absolute;z-index:3;inset:0 0 0 auto;width:min(440px,100%);overflow:auto;padding:14px;background:var(--bg,#fafaf7);color:var(--text,#202822);box-shadow:-8px 0 32px #0005}
 .sheet-close {position:sticky;top:0;z-index:2;display:block;margin-left:auto}
+
+.camera-settings {display:none}
+.camera-settings.is-open {display:block}
+.camera-settings header {display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.camera-settings h2 {margin:0}
+.camera-sheet[aria-label="최근 사진"] {z-index:4}
+@media (min-width:800px) {
+  .camera-body {--settings-width:clamp(300px,30vw,420px);padding-right:calc(var(--settings-width) + 16px)}
+  .camera-settings {display:block;width:var(--settings-width)}
+  .settings-toggle {display:none}
+}

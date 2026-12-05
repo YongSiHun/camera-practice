@@ -12,8 +12,6 @@ import {
   shutter,
   opticalStops,
   normalize,
-  sensors,
-  sensorNames,
   meteredEV,
   type Camera,
 } from "./domain";
@@ -245,7 +243,7 @@ export default function CameraPage({ params }: { params: string }) {
             const next = scenes.find(s => s.id === e.target.value)!;
             R({ ...raw, ...sceneSettings(next) }); L(null);
           }}>{scenes.map(s => <option key={s.id} value={s.id}>{s.title}</option>)}</select>
-          <button onClick={() => show("settings")}>설정</button>
+          <button className="settings-toggle" onClick={() => show("settings")}>촬영 설정</button>
         </div>
         {mission && <small>{mission.title} · {mission.goal}</small>}
         <div className="finder-wrap" style={{ "--ratio": ratio[0] / ratio[1] } as React.CSSProperties}>
@@ -303,9 +301,9 @@ export default function CameraPage({ params }: { params: string }) {
           <button onClick={() => P(!paused)}>{paused ? "재생" : "일시 정지"}</button>
         </div>
         <small role="status">{msg || "화면을 눌러 초점을 맞추고 셔터를 누르세요."}</small>
-        {sheet && <div className="camera-sheet" role="region" aria-label={sheet === "settings" ? "카메라 설정" : "최근 사진"}>
+        {sheet === "review" && <div className="camera-sheet" role="region" aria-label="최근 사진">
           <button autoFocus className="sheet-close" onClick={() => show(null)}>닫기 ×</button>
-          {sheet === "review" && <>
+          <>
           <section className="card">
             <h2>노출 분석</h2>
             <Hist bins={hist} />
@@ -371,19 +369,12 @@ export default function CameraPage({ params }: { params: string }) {
               </div>
             </section>
           )}
-        </>}
-        {sheet === "settings" && <div className="controls">
+        </>
+        </div>}
+        <aside aria-label="카메라 설정" className={"camera-sheet camera-settings" + (sheet === "settings" ? " is-open" : "")}>
+          <header><h2>카메라 설정</h2><button className="settings-toggle" onClick={() => show(null)}>닫기 ×</button></header>
+          <div className="controls">
           <Panel title="촬영 설정" open>
-            <Select
-              label="촬영 장면"
-              value={scene.id}
-              options={scenes.map((s) => [s.id, s.title])}
-              onChange={(v) => {
-                const s = scenes.find((x) => x.id === v)!;
-                R({ ...raw, ...sceneSettings(s) });
-                L(null);
-              }}
-            />
             <Select
               label="촬영 모드"
               value={c.mode}
@@ -459,23 +450,10 @@ export default function CameraPage({ params }: { params: string }) {
               AE-L · 측광 고정
             </button>
           </Panel>
-          <Panel title="렌즈 · 센서 · 초점">
-            <Select
-              label="센서"
-              value={c.width}
-              options={sensors.map((s, i) => [s[0], sensorNames[i]])}
-              onChange={(v) => set("width", +v)}
-            />
-            <Select
-              label="렌즈"
-              value={c.lens}
-              options={lenses.map((l, i) => [i, l.name])}
-              onChange={(v) => set("lens", +v)}
-            />
+          <Panel title="줌 · 초점">
             {lens.min !== lens.max &&
               numeric("focal", "렌즈 초점거리", lens.min, lens.max, 1, "mm")}
-            {numeric("distance", "피사체 거리", 0.25, 100, 0.25, "m")}
-            {numeric("focus", "초점면 거리", 0.25, 100, 0.25, "m")}
+            {c.af === "MF" && numeric("focus", "초점면 거리", 0.25, 100, 0.25, "m")}
             <Select
               label="초점 모드"
               value={c.af}
@@ -495,18 +473,12 @@ export default function CameraPage({ params }: { params: string }) {
               AF-L · 초점 고정
             </button>
           </Panel>
-          <Panel title="빛 · 움직임 · 필터">
-            {numeric("ev", "장면 밝기", -6, 20, 0.5, "EV")}
-            {numeric("light", "광원 색온도", 2000, 12000, 100, "K")}
+          <Panel title="화이트 밸런스 · 플래시">
             {numeric("wb", "카메라 WB", 2000, 12000, 100, "K")}
             <button onClick={() => set("wb", c.light)}>광원에 맞추기</button>
             {numeric("tint", "틴트", -1, 1, 0.05)}
-            {numeric("speed", "이동 속도", -30, 30, 0.25, "m/s")}
-            {numeric("position", "피사체 위치", 0, 1, 0.01)}
-            {numeric("panning", "패닝 추적 비율", 0, 1, 0.05)}
             {numeric("nd", "ND 필터", 0, 16, 1, "스톱")}
             {numeric("flash", "플래시", 0, 1, 0.05)}
-            {numeric("cpl", "수면 반사 억제", 0, 1, 0.05)}
             <label>
               <input
                 type="checkbox"
@@ -515,10 +487,6 @@ export default function CameraPage({ params }: { params: string }) {
               />{" "}
               손떨림 보정
             </label>
-            {numeric("distortion", "렌즈 왜곡", 0, 1, 0.05)}
-            {numeric("aberration", "색수차", 0, 1, 0.05)}
-            {numeric("vignette", "비네팅", 0, 1, 0.05)}
-            {numeric("rolling", "롤링 셔터", 0, 1, 0.05)}
           </Panel>
           <Panel title="영상 · 출력 · 오버레이">
             {numeric("fps", "영상 프레임레이트", 1, 120, 1, "fps")}
@@ -551,9 +519,8 @@ export default function CameraPage({ params }: { params: string }) {
                 {f}
               </label>
             ))}
-            {numeric("tilt", "수평계 기울기", -30, 30, 1, "°")}
           </Panel>
-          <Panel title="설정 저장 · 공유">
+          <Panel title="사용자 설정">
             <label>
               프리셋 이름
               <input
@@ -589,22 +556,6 @@ export default function CameraPage({ params }: { params: string }) {
               </button>
             ))}
             <button
-              onClick={async () => {
-                const url =
-                  location.href.split("#")[0] +
-                  "#/camera?c=" +
-                  encodeURIComponent(JSON.stringify(raw));
-                try {
-                  await navigator.clipboard.writeText(url);
-                  M("설정 공유 주소를 복사했습니다.");
-                } catch {
-                  M(url);
-                }
-              }}
-            >
-              설정 공유 URL 복사
-            </button>
-            <button
               onClick={() => {
                 R(readCamera(params));
                 S(null);
@@ -620,8 +571,8 @@ export default function CameraPage({ params }: { params: string }) {
             광량·화각·심도는 계산값이며 장면, 흐림, 색과 노이즈는 교육용
             근사입니다.
           </p>
-        </div>}
-        </div>}
+        </div>
+        </aside>
       </div>
     </>
   );
